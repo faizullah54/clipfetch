@@ -4,7 +4,6 @@
 }
 
 :root {
-  color-scheme: dark;
   --bg: #0b1020;
   --header: #151d35;
   --panel: #172039;
@@ -14,22 +13,24 @@
   --primary: #5865ed;
   --input-bg: #0c1429;
   --secondary: #293653;
+  --success: #168653;
 }
 
 body {
   margin: 0;
+  min-height: 100vh;
   font-family: Arial, sans-serif;
   background: var(--bg);
   color: var(--text);
-  min-height: 100vh;
-  line-height: 1.5;
-  transition: background 0.2s ease, color 0.2s ease;
+  line-height: 1.6;
+  transition: background .2s, color .2s;
 }
 
 header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   padding: 16px 20px;
   background: var(--header);
   border-bottom: 1px solid var(--border);
@@ -40,9 +41,15 @@ header h2 {
   margin: 0;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 header button {
   width: auto;
-  min-width: 48px;
+  min-width: 45px;
   margin: 0;
 }
 
@@ -59,21 +66,21 @@ main {
 }
 
 .hero h1 {
-  font-size: 36px;
-  line-height: 1.2;
-  margin-bottom: 12px;
+  font-size: 34px;
+  line-height: 1.25;
+  margin-bottom: 10px;
 }
 
 .hero p,
-#status {
+#status,
+.platforms {
   color: var(--muted);
-  line-height: 1.6;
 }
 
 .panel {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 22px;
+  border-radius: 20px;
   padding: 22px;
   margin-bottom: 22px;
   overflow-wrap: anywhere;
@@ -81,15 +88,15 @@ main {
 
 label {
   display: block;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
   font-weight: bold;
 }
 
-input {
-  display: block;
+input,
+select {
   width: 100%;
-  min-width: 0;
-  padding: 16px;
+  min-height: 48px;
+  padding: 13px;
   border-radius: 12px;
   border: 1px solid #536080;
   background: var(--input-bg);
@@ -98,33 +105,34 @@ input {
   outline: none;
 }
 
-input:focus {
+input:focus,
+select:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(88, 101, 237, 0.2);
+  box-shadow: 0 0 0 3px rgba(88, 101, 237, .2);
 }
 
 button {
   display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 14px;
+  margin-top: 12px;
   border: 0;
   border-radius: 12px;
-  padding: 15px;
+  background: var(--primary);
+  color: white;
   font-size: 16px;
   font-weight: 600;
   cursor: pointer;
-  color: white;
-  background: var(--primary);
-  margin-top: 12px;
-  width: 100%;
-  min-height: 48px;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity .2s, transform .2s;
 }
 
 button:hover:not(:disabled) {
-  opacity: 0.9;
+  opacity: .9;
 }
 
 button:active:not(:disabled) {
-  transform: scale(0.98);
+  transform: scale(.98);
 }
 
 button:focus-visible {
@@ -133,7 +141,7 @@ button:focus-visible {
 }
 
 button:disabled {
-  opacity: 0.5;
+  opacity: .45;
   cursor: not-allowed;
 }
 
@@ -142,17 +150,58 @@ button:disabled {
 }
 
 #download {
-  background: #168653;
+  background: var(--success);
+}
+
+#thumbnail-container {
+  margin: 15px 0;
+}
+
+#thumbnail {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  border-radius: 14px;
+  background: #080d19;
+}
+
+#video-title {
+  overflow-wrap: anywhere;
+}
+
+#history-list {
+  padding-inline-start: 22px;
+}
+
+#history-list li {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+#history-list a {
+  color: #899cff;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+#history-list small {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
 }
 
 .platforms {
   text-align: center;
   padding: 20px;
-  color: var(--muted);
 }
 
-.platforms p {
-  overflow-wrap: anywhere;
+footer {
+  text-align: center;
+  color: var(--muted);
+  padding: 20px;
+  font-size: 13px;
 }
 
 [hidden] {
@@ -172,17 +221,36 @@ body.light {
   --secondary: #64718d;
 }
 
-body.light input {
+body.light input,
+body.light select {
   border-color: #cbd3e3;
 }
 
-body.light #paste {
-  color: white;
+html[dir="rtl"] body {
+  text-align: right;
+}
+
+html[dir="rtl"] #history-list {
+  padding-inline-start: 22px;
 }
 
 @media (max-width: 480px) {
   header {
-    padding: 14px;
+    padding: 13px;
+  }
+
+  header h2 {
+    font-size: 19px;
+  }
+
+  header .header-actions {
+    gap: 5px;
+  }
+
+  header select {
+    max-width: 110px;
+    font-size: 13px;
+    padding: 8px;
   }
 
   main {
@@ -194,16 +262,12 @@ body.light #paste {
   }
 
   .hero h1 {
-    font-size: 29px;
+    font-size: 28px;
   }
 
   .panel {
-    padding: 18px;
-    border-radius: 18px;
-  }
-
-  button {
-    min-height: 48px;
+    padding: 17px;
+    border-radius: 17px;
   }
 }
 
