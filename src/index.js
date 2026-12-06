@@ -1,4 +1,5 @@
 
+
 const platforms = {
   youtube: ["youtube.com", "youtu.be"],
   facebook: ["facebook.com", "fb.watch"],
@@ -10,7 +11,7 @@ function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
     headers: {
-      "Content-Type": "application/json",
+      "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store"
     }
   });
@@ -20,7 +21,9 @@ function detectPlatform(host) {
   host = host.toLowerCase().replace(/^www\./, "");
 
   for (const [name, domains] of Object.entries(platforms)) {
-    if (domains.some(d => host === d || host.endsWith("." + d))) {
+    if (domains.some(domain =>
+      host === domain || host.endsWith("." + domain)
+    )) {
       return name;
     }
   }
@@ -28,15 +31,47 @@ function detectPlatform(host) {
   return "direct-or-other";
 }
 
+function getFileName(pathname) {
+  const lastPart = pathname.split("/").pop() || "video";
+
+  try {
+    return decodeURIComponent(lastPart);
+  } catch {
+    return lastPart;
+  }
+}
+
+function getMediaType(pathname) {
+  const extension = pathname.split(".").pop().toLowerCase();
+
+  const types = {
+    mp4: "video/mp4",
+    webm: "video/webm",
+    mov: "video/quicktime",
+    m4v: "video/x-m4v",
+    ogg: "video/ogg"
+  };
+
+  return types[extension] || "application/octet-stream";
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/health") {
-      return json({ ok: true, app: "ClipFetch", version: "2.0.0" });
+      return json({
+        ok: true,
+        app: "ClipFetch",
+        version: "3.0.0"
+      });
     }
 
-    if (url.pathname === "/api/analyze" && request.method === "POST") {
+    if (url.pathname === "/api/analyze") {
+      if (request.method !== "POST") {
+        return json({ error: "Method not allowed" }, 405);
+      }
+
       let body;
 
       try {
@@ -51,7 +86,7 @@ export default {
         parsed = new URL(body.url);
 
         if (!["http:", "https:"].includes(parsed.protocol)) {
-          throw new Error();
+          throw new Error("Invalid protocol");
         }
       } catch {
         return json({ error: "Invalid URL" }, 400);
@@ -59,35 +94,55 @@ export default {
 
       const platform = detectPlatform(parsed.hostname);
 
+      // Social platform recognition
       if (platform !== "direct-or-other") {
         return json({
           ok: true,
           platform,
           downloadable: false,
-          message: "Platform detected. An official or licensed provider is required for permitted downloads.",
-          qualities: []
+          metadataAvailable: false,
+          title: null,
+          thumbnail: null,
+          duration: null,
+          qualities: [],
+          message:
+            "Platform detected. Video information and downloads require an official or licensed provider."
         });
       }
 
-      const direct = /\.(mp4|webm|mov|m4v|ogg)(?:$|[?#])/i.test(
-        parsed.pathname + parsed.search
+      // Direct media file recognition
+      const isMedia = /\.(mp4|webm|mov|m4v|ogg)$/i.test(
+        parsed.pathname
       );
 
-      if (!direct) {
+      if (!isMedia) {
         return json({
           ok: true,
           platform: "unknown",
           downloadable: false,
-          message: "Please use a direct media URL."
+          metadataAvailable: false,
+          title: null,
+          thumbnail: null,
+          qualities: [],
+          message: "Please provide a direct media file URL."
         });
       }
+
+      const fileName = getFileName(parsed.pathname);
 
       return json({
         ok: true,
         platform: "direct-media",
         downloadable: true,
-        message: "Direct media link detected.",
-        qualities: ["Original quality"]
+        metadataAvailable: true,
+        title: fileName,
+        fileName,
+        thumbnail: null,
+        duration: null,
+        contentType: getMediaType(parsed.pathname),
+        qualities: ["Original quality"],
+        downloadUrl: parsed.href,
+        message: "Direct media file detected."
       });
     }
 
