@@ -1,6 +1,7 @@
 
 const $ = (id) => document.getElementById(id);
 
+// Main elements
 const urlInput = $("url");
 const analyzeBtn = $("analyze");
 const pasteBtn = $("paste");
@@ -12,7 +13,9 @@ const downloadBtn = $("download");
 const qualitySelect = $("quality");
 const thumbnail = $("thumbnail");
 const thumbnailContainer = $("thumbnail-container");
+const installBtn = $("install-app");
 
+// Translations
 const translations = {
   en: {
     heading: "Analyze Your Video Link",
@@ -94,37 +97,49 @@ function setLanguage(language) {
   localStorage.setItem("clipfetch-language", selected);
 }
 
-$("language").addEventListener("change", event => {
-  setLanguage(event.target.value);
-});
+const languageSelect = $("language");
 
-const savedLanguage = localStorage.getItem("clipfetch-language") || "en";
-setLanguage(savedLanguage);
-$("language").value = savedLanguage;
+if (languageSelect) {
+  languageSelect.addEventListener("change", event => {
+    setLanguage(event.target.value);
+  });
+
+  const savedLanguage =
+    localStorage.getItem("clipfetch-language") || "en";
+
+  setLanguage(savedLanguage);
+  languageSelect.value = savedLanguage;
+}
 
 // Theme
-$("theme").addEventListener("click", () => {
-  document.body.classList.toggle("light");
+const themeBtn = $("theme");
 
-  localStorage.setItem(
-    "clipfetch-theme",
-    document.body.classList.contains("light") ? "light" : "dark"
-  );
-});
+if (themeBtn) {
+  themeBtn.addEventListener("click", () => {
+    document.body.classList.toggle("light");
+
+    localStorage.setItem(
+      "clipfetch-theme",
+      document.body.classList.contains("light") ? "light" : "dark"
+    );
+  });
+}
 
 if (localStorage.getItem("clipfetch-theme") === "light") {
   document.body.classList.add("light");
 }
 
 // Clipboard
-pasteBtn.addEventListener("click", async () => {
-  try {
-    urlInput.value = await navigator.clipboard.readText();
-    statusText.textContent = "Link pasted successfully.";
-  } catch {
-    statusText.textContent = "Please paste the link manually.";
-  }
-});
+if (pasteBtn) {
+  pasteBtn.addEventListener("click", async () => {
+    try {
+      urlInput.value = await navigator.clipboard.readText();
+      statusText.textContent = "Link pasted successfully.";
+    } catch {
+      statusText.textContent = "Please paste the link manually.";
+    }
+  });
+}
 
 // History
 function getHistory() {
@@ -155,10 +170,14 @@ function saveHistory(url) {
 
 function renderHistory() {
   const list = $("history-list");
+  const empty = $("history-empty");
+
+  if (!list || !empty) return;
+
   const history = getHistory();
 
   list.replaceChildren();
-  $("history-empty").hidden = history.length > 0;
+  empty.hidden = history.length > 0;
 
   history.forEach(item => {
     const li = document.createElement("li");
@@ -177,189 +196,197 @@ function renderHistory() {
   });
 }
 
-$("clear-history").addEventListener("click", () => {
-  localStorage.removeItem("clipfetch-history");
-  renderHistory();
-});
+const clearHistoryBtn = $("clear-history");
+
+if (clearHistoryBtn) {
+  clearHistoryBtn.addEventListener("click", () => {
+    localStorage.removeItem("clipfetch-history");
+    renderHistory();
+  });
+}
 
 renderHistory();
 
-// Analyze
-analyzeBtn.addEventListener("click", async () => {
-  let parsedUrl;
-
-  try {
-    parsedUrl = new URL(urlInput.value.trim());
-
-    if (!["https:", "http:"].includes(parsedUrl.protocol)) {
-      throw new Error("Invalid URL");
-    }
-  } catch {
-    statusText.textContent = "Please enter a valid URL.";
-    return;
-  }
-
-  analyzeBtn.disabled = true;
-  downloadBtn.disabled = true;
-  currentDownloadUrl = null;
-
-  details.hidden = true;
-  thumbnailContainer.hidden = true;
-  thumbnail.removeAttribute("src");
-
-  qualitySelect.replaceChildren();
-  qualitySelect.disabled = true;
-
-  statusText.textContent = "Analyzing link. Please wait...";
-
-  const controller = new AbortController();
-
-  const timeoutId = setTimeout(() => {
-    controller.abort();
-  }, 12000);
-
-  try {
-    const response = await fetch("/api/analyze", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        url: parsedUrl.href
-      }),
-      signal: controller.signal
-    });
-
-    let result;
+// Analyze link
+if (analyzeBtn) {
+  analyzeBtn.addEventListener("click", async () => {
+    let parsedUrl;
 
     try {
-      result = await response.json();
-    } catch {
-      throw new Error("Server returned an invalid response.");
-    }
+      parsedUrl = new URL(urlInput.value.trim());
 
-    if (!response.ok || !result.ok) {
-      throw new Error(
-        result.message ||
-        result.error ||
-        `Analysis failed (${response.status}).`
-      );
-    }
-
-    // Show video details
-    details.hidden = false;
-
-    $("video-title").textContent =
-      result.title || "Video information unavailable";
-
-    platformText.textContent =
-      "Platform: " + (result.platform || "Unknown");
-
-    messageText.textContent = result.message || "";
-
-    $("duration").textContent = result.duration
-      ? "Duration: " + result.duration
-      : "";
-
-    $("file-name").textContent = result.fileName
-      ? "File: " + result.fileName
-      : "";
-
-    $("file-type").textContent = result.contentType
-      ? "Type: " + result.contentType
-      : "";
-
-    // Thumbnail
-    if (result.thumbnail) {
-      thumbnail.src = result.thumbnail;
-      thumbnailContainer.hidden = false;
-    }
-
-    // Quality options
-    (result.qualities || []).forEach(quality => {
-      const option = document.createElement("option");
-
-      option.value = quality;
-      option.textContent = quality;
-
-      qualitySelect.appendChild(option);
-    });
-
-    qualitySelect.disabled = !result.qualities?.length;
-
-    // Download availability
-    if (result.downloadable && result.downloadUrl) {
-      try {
-        const downloadUrl = new URL(
-          result.downloadUrl,
-          window.location.origin
-        );
-
-        if (
-          downloadUrl.protocol === "https:" ||
-          downloadUrl.protocol === "http:"
-        ) {
-          currentDownloadUrl = downloadUrl.href;
-          downloadBtn.disabled = false;
-        }
-      } catch {
-        currentDownloadUrl = null;
+      if (!["https:", "http:"].includes(parsedUrl.protocol)) {
+        throw new Error("Invalid URL");
       }
+    } catch {
+      statusText.textContent = "Please enter a valid URL.";
+      return;
     }
 
-    if (!currentDownloadUrl) {
-      downloadBtn.disabled = true;
+    analyzeBtn.disabled = true;
+    downloadBtn.disabled = true;
+    currentDownloadUrl = null;
 
-      if (!result.message) {
+    details.hidden = true;
+    thumbnailContainer.hidden = true;
+    thumbnail.removeAttribute("src");
+
+    qualitySelect.replaceChildren();
+    qualitySelect.disabled = true;
+
+    statusText.textContent = "Analyzing link. Please wait...";
+
+    const controller = new AbortController();
+
+    const timeoutId = setTimeout(() => {
+      controller.abort();
+    }, 12000);
+
+    try {
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          url: parsedUrl.href
+        }),
+        signal: controller.signal
+      });
+
+      let result;
+
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error("Server returned an invalid response.");
+      }
+
+      if (!response.ok || !result.ok) {
+        throw new Error(
+          result.message ||
+          result.error ||
+          `Analysis failed (${response.status}).`
+        );
+      }
+
+      details.hidden = false;
+
+      $("video-title").textContent =
+        result.title || "Video information unavailable";
+
+      platformText.textContent =
+        "Platform: " + (result.platform || "Unknown");
+
+      messageText.textContent = result.message || "";
+
+      $("duration").textContent = result.duration
+        ? "Duration: " + result.duration
+        : "";
+
+      $("file-name").textContent = result.fileName
+        ? "File: " + result.fileName
+        : "";
+
+      $("file-type").textContent = result.contentType
+        ? "Type: " + result.contentType
+        : "";
+
+      // Thumbnail
+      if (result.thumbnail) {
+        thumbnail.src = result.thumbnail;
+        thumbnailContainer.hidden = false;
+      }
+
+      // Quality options
+      (result.qualities || []).forEach(quality => {
+        const option = document.createElement("option");
+
+        option.value = quality;
+        option.textContent = quality;
+
+        qualitySelect.appendChild(option);
+      });
+
+      qualitySelect.disabled = !result.qualities?.length;
+
+      // Download availability
+      if (result.downloadable && result.downloadUrl) {
+        try {
+          const downloadUrl = new URL(
+            result.downloadUrl,
+            window.location.origin
+          );
+
+          if (
+            downloadUrl.protocol === "https:" ||
+            downloadUrl.protocol === "http:"
+          ) {
+            currentDownloadUrl = downloadUrl.href;
+            downloadBtn.disabled = false;
+            downloadBtn.hidden = false;
+          }
+        } catch {
+          currentDownloadUrl = null;
+        }
+      }
+
+      if (!currentDownloadUrl) {
+        downloadBtn.disabled = true;
+
         messageText.textContent =
+          result.message ||
           "Download is not available for this link.";
       }
+
+      saveHistory(parsedUrl.href);
+
+      statusText.textContent = "Analysis completed.";
+
+    } catch (error) {
+      if (error.name === "AbortError") {
+        statusText.textContent =
+          "Request timed out after 12 seconds. Please try again.";
+      } else {
+        statusText.textContent =
+          error.message || "Connection failed. Please try again.";
+      }
+
+    } finally {
+      clearTimeout(timeoutId);
+      analyzeBtn.disabled = false;
     }
-
-    saveHistory(parsedUrl.href);
-
-    statusText.textContent = "Analysis completed.";
-
-  } catch (error) {
-    if (error.name === "AbortError") {
-      statusText.textContent =
-        "Request timed out after 12 seconds. Please try again.";
-    } else {
-      statusText.textContent =
-        error.message || "Connection failed. Please try again.";
-    }
-
-  } finally {
-    clearTimeout(timeoutId);
-    analyzeBtn.disabled = false;
-  }
-});
+  });
+}
 
 // Download
-downloadBtn.addEventListener("click", () => {
-  if (!currentDownloadUrl) {
+if (downloadBtn) {
+  downloadBtn.addEventListener("click", () => {
+    if (!currentDownloadUrl) {
+      statusText.textContent =
+        "Download is not available for this link.";
+      return;
+    }
+
+    const link = document.createElement("a");
+
+    link.href = currentDownloadUrl;
+    link.download = "";
+    link.rel = "noopener noreferrer";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
     statusText.textContent =
-      "Download is not available for this link.";
-    return;
-  }
+      "Download requested. Follow your browser's save options.";
+  });
+}
 
-  const link = document.createElement("a");
-
-  link.href = currentDownloadUrl;
-  link.download = "";
-  link.rel = "noopener noreferrer";
-
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-
-  statusText.textContent =
-    "Download requested. Follow your browser's save options.";
-});
-
-// ClipFetch PWA Install
+// PWA Install
 function isIOS() {
-  return /iphone|ipad|ipod/i.test(navigator.userAgent);
+  return /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 }
 
 function isInStandaloneMode() {
@@ -367,13 +394,22 @@ function isInStandaloneMode() {
     navigator.standalone === true;
 }
 
-window.addEventListener("beforeinstallprompt", (event) => {
+// Listen for Android/Chromium install prompt
+window.addEventListener("beforeinstallprompt", event => {
   event.preventDefault();
   installPrompt = event;
 });
 
-const installBtn = $("install-app");
+// Listen for successful installation
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
 
+  if (statusText) {
+    statusText.textContent = "ClipFetch installed successfully!";
+  }
+});
+
+// Install button
 if (installBtn) {
   installBtn.addEventListener("click", async () => {
     if (isInStandaloneMode()) {
@@ -383,7 +419,7 @@ if (installBtn) {
 
     if (isIOS()) {
       alert(
-        "To install ClipFetch:\n\n" +
+        "To install ClipFetch on iPhone:\n\n" +
         "1. Open this website in Safari.\n" +
         "2. Tap the Share button.\n" +
         "3. Select Add to Home Screen.\n" +
@@ -393,10 +429,24 @@ if (installBtn) {
     }
 
     if (installPrompt) {
-      installPrompt.prompt();
+      try {
+        await installPrompt.prompt();
 
-      await installPrompt.userChoice;
-      installPrompt = null;
+        const choice = await installPrompt.userChoice;
+
+        if (choice.outcome === "accepted") {
+          statusText.textContent = "Installation accepted.";
+        } else {
+          statusText.textContent = "Installation cancelled.";
+        }
+
+        installPrompt = null;
+      } catch {
+        alert(
+          "Open your browser menu and select Install App or Add to Home Screen."
+        );
+      }
+
       return;
     }
 
@@ -405,5 +455,3 @@ if (installBtn) {
     );
   });
 }
-
-
