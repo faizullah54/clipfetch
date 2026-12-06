@@ -1,8 +1,10 @@
 
+
 {
+  "id": "/",
   "name": "ClipFetch Video Downloader",
   "short_name": "ClipFetch",
-  "description": "Save videos you are allowed to download",
+  "description": "Analyze video links and identify direct media files.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
