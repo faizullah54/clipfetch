@@ -13,8 +13,8 @@ const downloadBtn = $("download");
 const qualitySelect = $("quality");
 const thumbnail = $("thumbnail");
 const thumbnailContainer = $("thumbnail-container");
-const installBtn = $("install-app");
 
+const installBtn = $("installBtn");
 // Translations
 const translations = {
   en: {
