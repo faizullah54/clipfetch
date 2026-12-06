@@ -357,21 +357,53 @@ downloadBtn.addEventListener("click", () => {
     "Download requested. Follow your browser's save options.";
 });
 
-// PWA install
-window.addEventListener("beforeinstallprompt", event => {
+// ClipFetch PWA Install
+function isIOS() {
+  return /iphone|ipad|ipod/i.test(navigator.userAgent);
+}
+
+function isInStandaloneMode() {
+  return window.matchMedia("(display-mode: standalone)").matches ||
+    navigator.standalone === true;
+}
+
+window.addEventListener("beforeinstallprompt", (event) => {
   event.preventDefault();
   installPrompt = event;
 });
 
-$("install-app").addEventListener("click", async () => {
-  if (installPrompt) {
-    installPrompt.prompt();
-    await installPrompt.userChoice;
-    installPrompt = null;
-    return;
-  }
+const installBtn = $("install-app");
 
-  alert(
-    "iPhone: Open Safari Share menu, then choose Add to Home Screen. Android: Open browser menu and choose Install App."
-  );
-});
+if (installBtn) {
+  installBtn.addEventListener("click", async () => {
+    if (isInStandaloneMode()) {
+      alert("ClipFetch is already installed!");
+      return;
+    }
+
+    if (isIOS()) {
+      alert(
+        "To install ClipFetch:\n\n" +
+        "1. Open this website in Safari.\n" +
+        "2. Tap the Share button.\n" +
+        "3. Select Add to Home Screen.\n" +
+        "4. Tap Add."
+      );
+      return;
+    }
+
+    if (installPrompt) {
+      installPrompt.prompt();
+
+      await installPrompt.userChoice;
+      installPrompt = null;
+      return;
+    }
+
+    alert(
+      "Open your browser menu and select Install App or Add to Home Screen."
+    );
+  });
+}
+
+
