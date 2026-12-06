@@ -1,7 +1,6 @@
 
 const $ = (id) => document.getElementById(id);
 
-// Main elements
 const urlInput = $("url");
 const analyzeBtn = $("analyze");
 const pasteBtn = $("paste");
@@ -13,9 +12,8 @@ const downloadBtn = $("download");
 const qualitySelect = $("quality");
 const thumbnail = $("thumbnail");
 const thumbnailContainer = $("thumbnail-container");
-
 const installBtn = $("installBtn");
-// Translations
+
 const translations = {
   en: {
     heading: "Analyze Your Video Link",
@@ -76,9 +74,9 @@ const translations = {
 };
 
 let currentDownloadUrl = null;
+let currentFileName = "video";
 let installPrompt = null;
 
-// Language
 function setLanguage(language) {
   const selected = translations[language] ? language : "en";
 
@@ -111,7 +109,6 @@ if (languageSelect) {
   languageSelect.value = savedLanguage;
 }
 
-// Theme
 const themeBtn = $("theme");
 
 if (themeBtn) {
@@ -129,7 +126,7 @@ if (localStorage.getItem("clipfetch-theme") === "light") {
   document.body.classList.add("light");
 }
 
-// Clipboard
+// Paste link
 if (pasteBtn) {
   pasteBtn.addEventListener("click", async () => {
     try {
@@ -141,7 +138,7 @@ if (pasteBtn) {
   });
 }
 
-// History
+// Download history
 function getHistory() {
   try {
     return JSON.parse(
@@ -207,7 +204,7 @@ if (clearHistoryBtn) {
 
 renderHistory();
 
-// Analyze link
+// Analyze video link
 if (analyzeBtn) {
   analyzeBtn.addEventListener("click", async () => {
     let parsedUrl;
@@ -225,7 +222,9 @@ if (analyzeBtn) {
 
     analyzeBtn.disabled = true;
     downloadBtn.disabled = true;
+    downloadBtn.hidden = false;
     currentDownloadUrl = null;
+    currentFileName = "video";
 
     details.hidden = true;
     thumbnailContainer.hidden = true;
@@ -237,10 +236,7 @@ if (analyzeBtn) {
     statusText.textContent = "Analyzing link. Please wait...";
 
     const controller = new AbortController();
-
-    const timeoutId = setTimeout(() => {
-      controller.abort();
-    }, 12000);
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
 
     try {
       const response = await fetch("/api/analyze", {
@@ -292,65 +288,50 @@ if (analyzeBtn) {
         ? "Type: " + result.contentType
         : "";
 
-      // Thumbnail
       if (result.thumbnail) {
         thumbnail.src = result.thumbnail;
         thumbnailContainer.hidden = false;
       }
 
-      // Quality options
       (result.qualities || []).forEach(quality => {
         const option = document.createElement("option");
-
         option.value = quality;
         option.textContent = quality;
-
         qualitySelect.appendChild(option);
       });
 
       qualitySelect.disabled = !result.qualities?.length;
 
-      // Download availability
       if (result.downloadable && result.downloadUrl) {
-        try {
-          const downloadUrl = new URL(
-            result.downloadUrl,
-            window.location.origin
-          );
+        const downloadUrl = new URL(
+          result.downloadUrl,
+          window.location.origin
+        );
 
-          if (
-            downloadUrl.protocol === "https:" ||
-            downloadUrl.protocol === "http:"
-          ) {
-            currentDownloadUrl = downloadUrl.href;
-            downloadBtn.disabled = false;
-            downloadBtn.hidden = false;
-          }
-        } catch {
-          currentDownloadUrl = null;
+        if (
+          downloadUrl.protocol === "https:" ||
+          downloadUrl.protocol === "http:"
+        ) {
+          currentDownloadUrl = downloadUrl.href;
+          currentFileName = result.fileName || "video";
+          downloadBtn.disabled = false;
+          messageText.textContent =
+            "Direct video file found. Ready to download.";
         }
       }
 
       if (!currentDownloadUrl) {
         downloadBtn.disabled = true;
-
-        messageText.textContent =
-          result.message ||
-          "Download is not available for this link.";
       }
 
       saveHistory(parsedUrl.href);
-
       statusText.textContent = "Analysis completed.";
 
     } catch (error) {
-      if (error.name === "AbortError") {
-        statusText.textContent =
-          "Request timed out after 12 seconds. Please try again.";
-      } else {
-        statusText.textContent =
-          error.message || "Connection failed. Please try again.";
-      }
+      statusText.textContent =
+        error.name === "AbortError"
+          ? "Request timed out. Please try again."
+          : error.message || "Connection failed. Please try again.";
 
     } finally {
       clearTimeout(timeoutId);
@@ -359,7 +340,7 @@ if (analyzeBtn) {
   });
 }
 
-// Download
+// Download direct video through the ClipFetch Worker
 if (downloadBtn) {
   downloadBtn.addEventListener("click", () => {
     if (!currentDownloadUrl) {
@@ -368,18 +349,30 @@ if (downloadBtn) {
       return;
     }
 
-    const link = document.createElement("a");
+    try {
+      const downloadEndpoint = new URL(
+        "/api/download",
+        window.location.origin
+      );
 
-    link.href = currentDownloadUrl;
-    link.download = "";
-    link.rel = "noopener noreferrer";
+      downloadEndpoint.searchParams.set("url", currentDownloadUrl);
 
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+      const link = document.createElement("a");
+      link.href = downloadEndpoint.href;
+      link.download = currentFileName;
+      link.rel = "noopener noreferrer";
 
-    statusText.textContent =
-      "Download requested. Follow your browser's save options.";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      statusText.textContent =
+        "Download started. On iPhone, choose Save to Files if prompted.";
+
+    } catch {
+      statusText.textContent =
+        "Could not start the download. Please try again.";
+    }
   });
 }
 
@@ -394,13 +387,11 @@ function isInStandaloneMode() {
     navigator.standalone === true;
 }
 
-// Listen for Android/Chromium install prompt
 window.addEventListener("beforeinstallprompt", event => {
   event.preventDefault();
   installPrompt = event;
 });
 
-// Listen for successful installation
 window.addEventListener("appinstalled", () => {
   installPrompt = null;
 
@@ -409,7 +400,6 @@ window.addEventListener("appinstalled", () => {
   }
 });
 
-// Install button
 if (installBtn) {
   installBtn.addEventListener("click", async () => {
     if (isInStandaloneMode()) {
@@ -431,14 +421,12 @@ if (installBtn) {
     if (installPrompt) {
       try {
         await installPrompt.prompt();
-
         const choice = await installPrompt.userChoice;
 
-        if (choice.outcome === "accepted") {
-          statusText.textContent = "Installation accepted.";
-        } else {
-          statusText.textContent = "Installation cancelled.";
-        }
+        statusText.textContent =
+          choice.outcome === "accepted"
+            ? "Installation accepted."
+            : "Installation cancelled.";
 
         installPrompt = null;
       } catch {
