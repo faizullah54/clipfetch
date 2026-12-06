@@ -1,12 +1,14 @@
 
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10172b">
+  <meta name="description" content="ClipFetch helps analyze video links and identify direct media files.">
 
-  <title>ClipFetch - Video Downloader</title>
+  <title>ClipFetch - Video Link Analyzer</title>
 
   <link rel="stylesheet" href="./styles.css">
   <link rel="manifest" href="./manifest.webmanifest">
@@ -16,13 +18,13 @@
 
   <header>
     <h2>⬇ ClipFetch</h2>
-    <button id="theme">◐</button>
+    <button id="theme" type="button" aria-label="Change theme">◐</button>
   </header>
 
   <main>
     <section class="hero">
-      <h1>Download Your Videos</h1>
-      <p>Paste a video link to analyze available download options.</p>
+      <h1>Analyze Your Video Link</h1>
+      <p>Paste a video link to check available options.</p>
     </section>
 
     <section class="panel">
@@ -32,31 +34,35 @@
         id="url"
         type="url"
         placeholder="Paste video URL here"
+        autocomplete="url"
       >
 
-      <button id="paste">Paste</button>
-      <button id="analyze">Analyze Link →</button>
+      <button id="paste" type="button">Paste</button>
+      <button id="analyze" type="button">Analyze Link →</button>
 
-      <p id="status">Ready to analyze your link.</p>
+      <p id="status" role="status" aria-live="polite">
+        Ready to analyze your link.
+      </p>
     </section>
 
     <section id="details" class="panel" hidden>
       <h2 id="title">Video Details</h2>
       <p id="platform"></p>
       <p id="message"></p>
-      <button id="download" disabled>Download Video</button>
+      <button id="download" type="button" disabled>
+        Download Video
+      </button>
     </section>
 
     <section class="platforms">
-      <h3>Supported Platforms</h3>
+      <h3>Recognized Platforms</h3>
       <p>Facebook · YouTube · TikTok · X</p>
+      <p>Platform recognition does not mean direct downloading is supported.</p>
     </section>
   </main>
 
-  <!-- Main JavaScript -->
   <script src="./app.js"></script>
 
-  <!-- Service Worker -->
   <script>
     if ("serviceWorker" in navigator) {
       window.addEventListener("load", () => {
@@ -70,3 +76,5 @@
 
 </body>
 </html>
+
+      
