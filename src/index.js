@@ -73,7 +73,7 @@ export default {
       return json({
         ok: true,
         app: "ClipFetch",
-        version: "3.3.0"
+        version: "3.4.0"
       });
     }
 
@@ -211,14 +211,15 @@ export default {
         }
       }
 
-      const directMedia = /\.(mp4|webm|mov|m4v|ogg)$/i.test(
+      // Supported direct video formats
+      const directMedia = /\.(mp4|m4v|webm|mov|avi|mkv|ogg|ogv|3gp|mpeg|mpg|ts|mts|m2ts|wmv|flv)$/i.test(
         inputUrl.pathname
       );
 
       if (directMedia) {
         return json({
           ok: true,
-          platform: platform === "unknown" ? "direct" : platform,
+          platform: "direct",
           downloadable: true,
           downloadUrl: inputUrl.href,
           qualities: ["Original"],
